@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Thai Swipe Keyboard</string>
+    <string name="ime_name">Thai Swipe (test)</string>
+    <string name="ime_subtype">ไทย (Swipe)</string>
+</resources>

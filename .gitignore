@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Firebase config belongs to your project; add it locally (see README)
+app/google-services.json

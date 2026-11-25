@@ -1,0 +1,66 @@
+package com.bitfactory.swipekeyboard.ime
+
+import android.content.Context
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** Strip above the keys: top-5 words for the last swipe (first = already committed), or a status message. */
+class CandidateBar(context: Context) : LinearLayout(context) {
+    var onPick: ((Int) -> Unit)? = null
+    var debug = false
+
+    private val dp = resources.displayMetrics.density
+    private var palette = Palette.of(context)
+    private val cells = List(5) { i ->
+        TextView(context).apply {
+            gravity = Gravity.CENTER; maxLines = 3; textSize = 18f
+            setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            setOnClickListener { if (text.isNotEmpty() && tag == true) onPick?.invoke(i) }
+        }
+    }
+
+    init {
+        orientation = HORIZONTAL
+        cells.forEach { addView(it) }
+        minimumHeight = (44 * dp).toInt()
+        applyPalette()
+        clear()
+    }
+
+    private fun applyPalette() { palette = Palette.of(context); setBackgroundColor(palette.bg); cells.forEach { it.setTextColor(palette.text) } }
+
+    override fun onMeasure(w: Int, h: Int) {
+        val want = ((if (debug) 78 else 44) * dp).toInt()
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY))
+    }
+
+    fun clear() { cells.forEach { it.text = ""; it.tag = false } }
+
+    fun showMessage(msg: String) {
+        clear()
+        cells[0].apply { text = msg; textSize = 14f; setTextColor(palette.hint); layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 5f) }
+        cells.drop(1).forEach { it.visibility = View.GONE }
+    }
+
+    /** [details] = (score text, breakdown text) per word, shown only when [debug] is on. */
+    fun show(words: List<String>, details: List<Pair<String, String>>, selected: Int) {
+        cells.forEachIndexed { i, c ->
+            c.visibility = View.VISIBLE
+            c.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            c.textSize = 18f
+            if (i < words.size) {
+                c.text = if (debug) SpannableStringBuilder(words[i]).append("\n").append(details[i].first, RelativeSizeSpan(0.62f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append("\n").append(details[i].second, RelativeSizeSpan(0.45f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) else words[i]
+                c.tag = true
+                c.setTypeface(null, if (i == selected) Typeface.BOLD else Typeface.NORMAL)
+                c.setTextColor(if (i == selected) palette.accent else palette.text)
+            } else { c.text = ""; c.tag = false }
+        }
+    }
+}

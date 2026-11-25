@@ -1,0 +1,181 @@
+package com.bitfactory.swipekeyboard.settings
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.CompoundButton
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import com.bitfactory.swipekeyboard.CrashReporter
+import com.bitfactory.swipekeyboard.Prefs
+
+/** Settings, user dictionary and monitoring status. Built in code to keep the project free of UI libraries. */
+class SettingsActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private lateinit var dict: UserDictionary
+    private lateinit var root: LinearLayout
+    private lateinit var setupStatus: TextView
+    private lateinit var wordList: LinearLayout
+    private lateinit var wordCount: TextView
+    private lateinit var addResult: TextView
+    private val dp by lazy { resources.displayMetrics.density }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this); dict = UserDictionary(this)
+        title = "Thai Swipe Keyboard"
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(12), px(16), px(32)) }
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        buildSetup(); buildDictionary(); buildOptions(); buildMonitoring()
+        refreshWords()
+    }
+
+    override fun onResume() { super.onResume(); refreshSetupStatus() }
+
+    // ---- 1. setup -----------------------------------------------------------------------------------------
+    private fun buildSetup() {
+        header("1. เปิดใช้แป้นพิมพ์")
+        setupStatus = text("", 14f); root.addView(setupStatus)
+        row(
+            button("เปิดใช้งานแป้นพิมพ์") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            button("เลือกแป้นพิมพ์นี้") { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() },
+        )
+        root.addView(EditText(this).apply { hint = "แตะที่นี่เพื่อลองพิมพ์/swipe"; minLines = 2; gravity = Gravity.TOP })
+    }
+
+    private fun refreshSetupStatus() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().startsWith("$packageName/")
+        setupStatus.text = when {
+            !enabled -> "สถานะ: ยังไม่ได้เปิดใช้งาน — กด \"เปิดใช้งานแป้นพิมพ์\" แล้วเปิดสวิตช์ Thai Swipe"
+            !current -> "สถานะ: เปิดใช้งานแล้ว แต่ยังไม่ได้เลือก — กด \"เลือกแป้นพิมพ์นี้\""
+            else -> "สถานะ: กำลังใช้งาน ✓"
+        }
+    }
+
+    // ---- 2. user dictionary -------------------------------------------------------------------------------
+    private fun buildDictionary() {
+        header("2. คำศัพท์ของฉัน")
+        root.addView(text("เพิ่มคำไทยหรืออังกฤษที่ต้องการให้ swipe เจอง่ายขึ้น บรรทัดละคำ จะใส่น้ำหนัก (boost) ต่อท้ายก็ได้ เช่น \"สวัสดี 6\" " +
+            "ไม่ใส่จะใช้ค่าเริ่มต้นด้านล่าง คำใหม่ที่ไม่มีในดิกชันนารีจะถูกเพิ่มให้ด้วย", 13f))
+        val input = EditText(this).apply {
+            hint = "บิทแฟคตอรี่\nสวัสดี 6\nbitfactory"; minLines = 3; gravity = Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        root.addView(input)
+        addResult = text("", 13f); root.addView(addResult)
+        row(
+            button("เพิ่มคำ") {
+                val r = dict.add(input.text.toString())
+                input.setText("")
+                addResult.text = buildString {
+                    append("เพิ่ม ${r.added} คำ, อัปเดต ${r.updated} คำ")
+                    if (r.rejected.isNotEmpty()) append("\nใช้ไม่ได้ ${r.rejected.size} คำ: " + r.rejected.joinToString("; ") { "${it.first} (${it.second})" })
+                }
+                refreshWords()
+            },
+            button("ล้างทั้งหมด") {
+                if (dict.entries().isEmpty()) return@button
+                AlertDialog.Builder(this).setMessage("ลบคำศัพท์ของฉันทั้งหมด ${dict.entries().size} คำ?")
+                    .setPositiveButton("ลบ") { _, _ -> dict.clear(); refreshWords() }.setNegativeButton("ยกเลิก", null).show()
+            },
+        )
+        wordCount = text("", 14f); root.addView(wordCount)
+        wordList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(wordList)
+    }
+
+    private fun refreshWords() {
+        val list = dict.entries()
+        wordCount.text = "คำของฉัน: ${list.size} คำ" + if (list.isEmpty()) " (ยังไม่มี)" else ""
+        wordList.removeAllViews()
+        for (e in list) {
+            wordList.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply { text = e.word; textSize = 18f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(TextView(context).apply {
+                    text = if (e.boost == null) "boost: ค่าเริ่มต้น" else "boost: ${if (e.boost == Math.rint(e.boost)) e.boost.toLong() else e.boost}"; textSize = 12f; alpha = .7f
+                })
+                addView(Button(context).apply { text = "ลบ"; setOnClickListener { dict.remove(e.word); refreshWords() } })
+            })
+        }
+    }
+
+    // ---- 3. options ----------------------------------------------------------------------------------------
+    private fun buildOptions() {
+        header("3. ตัวเลือก")
+        switch("เว้นวรรคหลัง swipe ภาษาไทย (ปกติไม่เว้น)", prefs.spaceAfterSwipe) { prefs.spaceAfterSwipe = it }
+        switch("เว้นวรรคหลัง swipe ภาษาอังกฤษ", prefs.spaceAfterSwipeEn) { prefs.spaceAfterSwipeEn = it }
+        switch("สั่นเมื่อแตะ", prefs.haptic) { prefs.haptic = it }
+        switch("แสดงเส้นทางนิ้วตอน swipe", prefs.showTrail) { prefs.showTrail = it }
+        switch("แสดงคะแนน (score) ใต้แต่ละตัวเลือกคำ: score รวม และ l = ระยะตำแหน่ง, sh = ระยะรูปทรง (น้อย = ตรง)", prefs.debugScores) { prefs.debugScores = it }
+
+        val heightLabel = text("", 14f); root.addView(heightLabel)
+        fun setHeightText(v: Int) { heightLabel.text = "ความสูงแป้น: $v%" }
+        setHeightText(prefs.heightPercent)
+        root.addView(SeekBar(this).apply {
+            max = 60; progress = prefs.heightPercent - 80
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { prefs.heightPercent = 80 + p; setHeightText(80 + p) }
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {}
+            })
+        })
+
+        root.addView(text("boost เริ่มต้นของคำของฉัน (คำจะได้คะแนน ×(1+boost); ค่าเดิมของต้นแบบ = 4)", 14f))
+        root.addView(EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(prefs.defaultBoost.let { if (it == Math.rint(it.toDouble()).toFloat()) it.toInt().toString() else it.toString() })
+            setOnFocusChangeListener { _, focus -> if (!focus) text.toString().toFloatOrNull()?.takeIf { it >= 0 }?.let { prefs.defaultBoost = it } }
+        })
+    }
+
+    // ---- 4. monitoring ----------------------------------------------------------------------------------------
+    private fun buildMonitoring() {
+        header("4. Firebase Crashlytics")
+        root.addView(text("สถานะ: ${CrashReporter.statusText}", 14f))
+        root.addView(text("ส่งเฉพาะข้อมูลเทคนิค (crash, เวลา decode, จำนวนคำ) ไม่ส่งข้อความที่พิมพ์/swipe หรือคำในดิกชันนารีของคุณ", 12f))
+        root.addView(text("ชื่อผู้ทดสอบ (แสดงใน Crashlytics เพื่อแยกว่าใครเจอ):", 14f))
+        root.addView(EditText(this).apply {
+            setText(prefs.testerName); hint = "เช่น mid-pixel7"; inputType = InputType.TYPE_CLASS_TEXT
+            setOnFocusChangeListener { _, focus -> if (!focus) { prefs.testerName = text.toString().trim(); CrashReporter.setTester(prefs.testerName) } }
+        })
+        row(
+            button("ส่ง non-fatal ทดสอบ") {
+                CrashReporter.sendTestNonFatal()
+                Toast.makeText(this, if (CrashReporter.isActive) "ส่งแล้ว (รายงานขึ้นคอนโซลภายในไม่กี่นาที)" else "Firebase ยังไม่ได้ตั้งค่า — บันทึกใน logcat เท่านั้น", Toast.LENGTH_LONG).show()
+            },
+            button("ทดสอบ crash") {
+                AlertDialog.Builder(this).setMessage("แอปจะปิดตัวทันที เปิดแอปอีกครั้งเพื่อให้ Crashlytics ส่งรายงาน")
+                    .setPositiveButton("crash เลย") { _, _ -> CrashReporter.forceCrash() }.setNegativeButton("ยกเลิก", null).show()
+            },
+        )
+    }
+
+    // ---- helpers ---------------------------------------------------------------------------------------------------
+    private fun px(v: Int) = (v * dp).toInt()
+    private fun header(s: String) = root.addView(TextView(this).apply { text = s; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, px(24), 0, px(6)) })
+    private fun text(s: String, size: Float) = TextView(this).apply { text = s; textSize = size; setPadding(0, px(4), 0, px(4)) }
+    private fun button(label: String, onClick: () -> Unit) = Button(this).apply { text = label; setOnClickListener { onClick() } }
+    private fun row(vararg views: View) = root.addView(LinearLayout(this).apply {
+        views.forEach { addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
+    })
+    private fun switch(label: String, value: Boolean, onChange: (Boolean) -> Unit) = root.addView(Switch(this).apply {
+        text = label; isChecked = value; setPadding(0, px(6), 0, px(6))
+        setOnCheckedChangeListener { _: CompoundButton, c: Boolean -> onChange(c) }
+    })
+}
