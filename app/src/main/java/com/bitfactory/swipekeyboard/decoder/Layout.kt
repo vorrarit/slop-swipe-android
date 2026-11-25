@@ -55,7 +55,7 @@ object QwertyLayout : SwipeLayout(
 object KedmaneeLayout : SwipeLayout(
     "kedmanee-4row-v2", 13.5f,
     listOf(
-        RowSpec(0.5f, "ๅ ฃ ภ ถ ุ ึ ค ต จ ข ช", "+ ฅ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙"),
+        RowSpec(1.5f, "ๅ ฃ ภ ถ ุ ึ ค ต จ ข ช", "+ ฅ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙"),
         RowSpec(1.0f, "ๆ ไ ำ พ ะ ั ี ร น ย บ ล", "๐ \" ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,"),
         RowSpec(1.25f, "ฟ ห ก ด เ ้ ่ า ส ว ง", "ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ ."),
         RowSpec(1.75f, "ผ ป แ อ ิ ื ท ม ใ ฝ", "( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ"),
