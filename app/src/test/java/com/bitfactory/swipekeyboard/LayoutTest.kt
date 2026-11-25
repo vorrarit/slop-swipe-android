@@ -1,10 +1,19 @@
 package com.bitfactory.swipekeyboard
 
 import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.swipekeyboard.decoder.QwertyLayout
+import com.bitfactory.swipekeyboard.decoder.SwipeLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LayoutTest {
+    /** width = right edge + left edge (symmetric margins), so rows are drawn centred. */
+    private fun checkWidth(l: SwipeLayout) {
+        val xs = l.keys.map { it.x }
+        assertEquals(l.id, l.width, xs.max() + xs.min(), 1e-4f)
+    }
+    @Test fun declaredWidthsMatchKeyPositions() { checkWidth(KedmaneeLayout); checkWidth(QwertyLayout) }
+
     @Test fun thaiRowsAreCentredOnTheSameAxis() {
         val axis = KedmaneeLayout.width / 2
         for (row in 0 until KedmaneeLayout.rowCount) {
