@@ -49,10 +49,12 @@ class KeyboardViewTest {
         /** pixel position of a key centre, derived independently of the view's internals */
         fun px(layout: SwipeLayout, key: Int): Pair<Float, Float> {
             val pad = 3 * view.resources.displayMetrics.density; val padTop = 4 * view.resources.displayMetrics.density
-            val unit = (view.width - 2 * pad) / layout.width
+            val unit = (view.width - 2 * pad) / KedmaneeLayout.width          // same key size for every language
             val rowPx = unit * SwipeLayout.ROW_PITCH * (view.heightScale)
             val k = layout.keys[key]
-            return (pad + k.x * unit) to (padTop + (k.y / SwipeLayout.ROW_PITCH + 0.5f) * rowPx)
+            val xOff = (KedmaneeLayout.width - layout.width) / 2             // English rows are centred
+            val rowOff = if (layout === QwertyLayout) 1 else 0               // English has a digit row on top
+            return (pad + (xOff + k.x) * unit) to (padTop + (k.y / SwipeLayout.ROW_PITCH + 0.5f + rowOff) * rowPx)
         }
 
         fun drag(pts: List<Pair<Float, Float>>) {
@@ -120,6 +122,24 @@ class KeyboardViewTest {
         rig.view.shift = KeyboardView.Shift.ONCE
         rig.drag(listOf(rig.px(QwertyLayout, q)))
         assertEquals(listOf("h", "H"), rig.texts); assertEquals(KeyboardView.Shift.OFF, rig.view.shift)
+    }
+
+    @Test fun englishKeysAreThaiSized() {
+        val th = Rig(KeyboardView.Layer.THAI, 1.15f); val en = Rig(KeyboardView.Layer.EN, 1.15f)
+        assertEquals(th.view.measuredHeight, en.view.measuredHeight)
+        val q = QwertyLayout.keys.first { it.base == "q" }.index; val w = QwertyLayout.keys.first { it.base == "w" }.index
+        val thKeyW = th.px(KedmaneeLayout, 1).first - th.px(KedmaneeLayout, 0).first
+        assertEquals(thKeyW, en.px(QwertyLayout, w).first - en.px(QwertyLayout, q).first, 0.01f)
+    }
+
+    @Test fun englishDigitRowIsTheSameShiftedOrNot() {
+        val rig = Rig(KeyboardView.Layer.EN, 1.15f)
+        val pad = 3 * rig.view.resources.displayMetrics.density; val padTop = 4 * rig.view.resources.displayMetrics.density
+        val unit = (rig.view.width - 2 * pad) / KedmaneeLayout.width; val rowPx = unit * 1.25f * 1.15f
+        fun digitAt(i: Int) = (pad + (1.75f + i + 0.5f) * unit) to (padTop + 0.5f * rowPx)
+        rig.drag(listOf(digitAt(0))); rig.drag(listOf(digitAt(9)))
+        rig.view.shift = KeyboardView.Shift.ONCE; rig.drag(listOf(digitAt(4)))
+        assertEquals(listOf("1", "0", "5"), rig.texts)
     }
 
     @Test fun shiftedSwipeIsReported() {

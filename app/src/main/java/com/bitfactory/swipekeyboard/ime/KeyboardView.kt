@@ -58,8 +58,12 @@ class KeyboardView(context: Context) : View(context) {
             field = v; buildButtons(); cancelAll(); requestLayout(); invalidate()
         }
     private var lastLetterLayer = Layer.THAI
-    private val layoutWidth get() = if (layer == Layer.EN) QwertyLayout.width else KedmaneeLayout.width
-    private val rowCount get() = if (layer == Layer.EN) QwertyLayout.rowCount + 1 else KedmaneeLayout.rowCount + 1
+    /** Every layer uses the Thai key size (unit = width / 13.5) so keys are identical across languages. */
+    private val layoutWidth = KedmaneeLayout.width
+    private val rowCount = 5
+    /** English: 10-key rows are centred, and a digit row sits above the decoder's row 0. Both shift the decoder frame. */
+    private val xOffset get() = if (layer == Layer.EN) (layoutWidth - QwertyLayout.width) / 2 else 0f
+    private val rowOffset get() = if (layer == Layer.EN) 1 else 0
     private val swipeLayout: SwipeLayout? get() = when (layer) { Layer.THAI -> KedmaneeLayout; Layer.EN -> QwertyLayout; Layer.SYMBOLS -> null }
     var shift = Shift.OFF; set(v) { field = v; invalidate() }
 
@@ -108,9 +112,11 @@ class KeyboardView(context: Context) : View(context) {
                 list.add(Btn(Kind.BACKSPACE, "⌫", null, 11.25f, 13.5f, 3))
             }
             Layer.EN -> {
-                for (k in QwertyLayout.keys) list.add(Btn(Kind.LETTER, k.base, null, k.x - 0.5f, k.x + 0.5f, k.row, k.shifted))
-                list.add(Btn(Kind.SHIFT, "⇧", null, 0f, 1.5f, 2))
-                list.add(Btn(Kind.BACKSPACE, "⌫", null, 8.5f, 10f, 2))
+                val o = xOffset
+                "1234567890".forEachIndexed { i, ch -> list.add(Btn(Kind.CHAR, ch.toString(), null, o + i, o + i + 1, 0)) }   // same with or without shift
+                for (k in QwertyLayout.keys) list.add(Btn(Kind.LETTER, k.base, null, o + k.x - 0.5f, o + k.x + 0.5f, k.row + 1, k.shifted))
+                list.add(Btn(Kind.SHIFT, "⇧", null, o, o + 1.5f, 3))
+                list.add(Btn(Kind.BACKSPACE, "⌫", null, o + 8.5f, o + 10f, 3))
             }
             Layer.SYMBOLS -> {
                 val rows = listOf("1234567890", "๑๒๓๔๕๖๗๘๙๐", "@#฿%&*-+()", "!?,.:;\"'")
@@ -121,9 +127,7 @@ class KeyboardView(context: Context) : View(context) {
                 list.add(Btn(Kind.BACKSPACE, "⌫", null, 10.8f, 13.5f, 3))
             }
         }
-        // Bottom row is specified for 13.5 units and scaled to the layer width.
-        val f = layoutWidth / 13.5f
-        fun bb(kind: Kind, label: String, x0: Float, x1: Float) = list.add(Btn(kind, label, null, x0 * f, x1 * f, bottom))
+        fun bb(kind: Kind, label: String, x0: Float, x1: Float) = list.add(Btn(kind, label, null, x0, x1, bottom))
         bb(Kind.LANG, if (layer == Layer.EN || (layer == Layer.SYMBOLS && lastLetterLayer == Layer.EN)) "ไทย" else "EN", 0f, 1.5f)
         bb(Kind.LAYER, if (layer == Layer.SYMBOLS) (if (lastLetterLayer == Layer.EN) "abc" else "ก") else "?123", 1.5f, 3f)
         bb(Kind.SPACE, "", 3f, 9.5f)
@@ -171,12 +175,7 @@ class KeyboardView(context: Context) : View(context) {
             when (b.kind) {
                 Kind.LETTER -> {
                     val main = if (shifted) b.shifted!! else b.label
-                    val small = if (shifted) b.label else b.hint
-                    drawLabel(c, main, cx, cy, unit * (if (layer == Layer.EN) 0.5f else 0.62f), textPaint)
-                    if (small != null) {
-                        hintPaint.color = palette.hint
-                        drawLabel(c, small, b.rect.right - unit * 0.22f, b.rect.top + unit * 0.3f, unit * 0.27f, hintPaint)
-                    }
+                    drawLabel(c, main, cx, cy, unit * 0.62f, textPaint)   // no superscript hint for the shifted character
                 }
                 Kind.SPACE -> { hintPaint.color = palette.hint; drawLabel(c, if (layer == Layer.EN) "English · Swipe" else if (layer == Layer.THAI) "Thai · Swipe" else "", cx, cy, unit * 0.4f, hintPaint) }
                 Kind.ENTER -> drawLabel(c, enterLabel, cx, cy, unit * 0.55f, textPaint)
@@ -254,8 +253,8 @@ class KeyboardView(context: Context) : View(context) {
         if (p.swiping) {
             val pts = DoubleArray(p.xs.size * 2)
             for (i in p.xs.indices) {
-                pts[2 * i] = ((p.xs[i] - padX) / unit).toDouble()
-                pts[2 * i + 1] = (((p.ys[i] - padTop) / rowPx - 0.5) * SwipeLayout.ROW_PITCH).toDouble()
+                pts[2 * i] = ((p.xs[i] - padX) / unit - xOffset).toDouble()
+                pts[2 * i + 1] = (((p.ys[i] - padTop) / rowPx - 0.5 - rowOffset) * SwipeLayout.ROW_PITCH).toDouble()
             }
             handler.removeCallbacks(clearTrail); handler.postDelayed(clearTrail, 180)
             val wasShifted = shift != Shift.OFF
