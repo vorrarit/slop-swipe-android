@@ -14,6 +14,8 @@ import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
@@ -118,6 +120,14 @@ class SettingsActivity : Activity() {
     // ---- 3. options ----------------------------------------------------------------------------------------
     private fun buildOptions() {
         header("3. ตัวเลือก")
+        root.addView(text("ตำแหน่งแป้น (เว้นขอบประมาณ 1/4 ปุ่ม)", 14f))
+        root.addView(RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            listOf("กลาง", "ถนัดซ้าย (ชิดซ้าย)", "ถนัดขวา (ชิดขวา)").forEachIndexed { i, label ->
+                addView(RadioButton(context).apply { id = 100 + i; text = label; isChecked = prefs.handedness == i })
+            }
+            setOnCheckedChangeListener { _, id -> prefs.handedness = id - 100 }
+        })
         switch("เว้นวรรคหลัง swipe ภาษาไทย (ปกติไม่เว้น)", prefs.spaceAfterSwipe) { prefs.spaceAfterSwipe = it }
         switch("เว้นวรรคหลัง swipe ภาษาอังกฤษ", prefs.spaceAfterSwipeEn) { prefs.spaceAfterSwipeEn = it }
         switch("สั่นเมื่อแตะ", prefs.haptic) { prefs.haptic = it }

@@ -9,6 +9,8 @@ class Prefs(context: Context) {
 
     var spaceAfterSwipe: Boolean get() = sp.getBoolean("space_after_swipe", false); set(v) = sp.edit().putBoolean("space_after_swipe", v).apply()
     var spaceAfterSwipeEn: Boolean get() = sp.getBoolean("space_after_swipe_en", true); set(v) = sp.edit().putBoolean("space_after_swipe_en", v).apply()
+    /** 0 = centred, 1 = left-handed (block at the left edge), 2 = right-handed */
+    var handedness: Int get() = sp.getInt("handedness", 0); set(v) = sp.edit().putInt("handedness", v).apply()
     var haptic: Boolean get() = sp.getBoolean("haptic", true); set(v) = sp.edit().putBoolean("haptic", v).apply()
     var showTrail: Boolean get() = sp.getBoolean("show_trail", true); set(v) = sp.edit().putBoolean("show_trail", v).apply()
     var debugScores: Boolean get() = sp.getBoolean("debug_scores", false); set(v) = sp.edit().putBoolean("debug_scores", v).apply()

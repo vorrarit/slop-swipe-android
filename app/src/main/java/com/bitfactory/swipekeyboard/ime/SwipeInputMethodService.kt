@@ -96,7 +96,7 @@ class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {
     override fun onEvaluateFullscreenMode() = false
 
     private fun applyPrefs() {
-        keyboard?.apply { hapticEnabled = prefs.haptic; showTrail = prefs.showTrail; heightScale = prefs.heightPercent / 100f }
+        keyboard?.apply { hand = KeyboardView.Hand.values()[prefs.handedness.coerceIn(0, 2)]; hapticEnabled = prefs.haptic; showTrail = prefs.showTrail; heightScale = prefs.heightPercent / 100f }
         bar?.apply { debug = prefs.debugScores; requestLayout() }
     }
 
@@ -112,7 +112,7 @@ class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {
             swipeEnabled = !password
             shift = KeyboardView.Shift.OFF
             if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) layer = KeyboardView.Layer.SYMBOLS
-            else if (layer == KeyboardView.Layer.SYMBOLS) layer = KeyboardView.Layer.THAI
+            else if (layer == KeyboardView.Layer.SYMBOLS) showLetters()
             enterLabel = when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_GO -> "ไป"; EditorInfo.IME_ACTION_SEARCH -> "ค้นหา"; EditorInfo.IME_ACTION_SEND -> "ส่ง"
                 EditorInfo.IME_ACTION_NEXT -> "ถัดไป"; EditorInfo.IME_ACTION_DONE -> "เสร็จ"; else -> "⏎"

@@ -29,7 +29,7 @@ import java.io.File
 class KeyboardViewTest {
     private class Swipe(val points: DoubleArray, val layer: KeyboardView.Layer, val shifted: Boolean)
 
-    private class Rig(val layer: KeyboardView.Layer, heightScale: Float) {
+    private class Rig(val layer: KeyboardView.Layer, heightScale: Float, val hand: KeyboardView.Hand = KeyboardView.Hand.CENTER) {
         val view = KeyboardView(ApplicationProvider.getApplicationContext())
         val texts = ArrayList<String>(); var swipe: Swipe? = null; var backspaces = 0
         init {
@@ -42,6 +42,7 @@ class KeyboardViewTest {
                 override fun onSwipe(points: DoubleArray, layer: KeyboardView.Layer, shifted: Boolean) { swipe = Swipe(points, layer, shifted) }
             }
             view.layer = layer
+            view.hand = hand
             view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         }
@@ -54,7 +55,10 @@ class KeyboardViewTest {
             val k = layout.keys[key]
             val xOff = (KedmaneeLayout.width - layout.width) / 2             // English rows are centred
             val rowOff = if (layout === QwertyLayout) 1 else 0               // English has a digit row on top
-            return (pad + (xOff + k.x) * unit) to (padTop + (k.y / SwipeLayout.ROW_PITCH + 0.5f + rowOff) * rowPx)
+            // key block extent (incl. shift/backspace/bottom row): Thai 0.75..12.75, English 1.75..11.75
+            val (bl, br) = if (layout === QwertyLayout) 1.75f to 11.75f else 0.75f to 12.75f
+            val dx = when (hand) { KeyboardView.Hand.CENTER -> 0f; KeyboardView.Hand.LEFT -> 0.25f - bl; KeyboardView.Hand.RIGHT -> (KedmaneeLayout.width - 0.25f) - br }
+            return (pad + (xOff + dx + k.x) * unit) to (padTop + (k.y / SwipeLayout.ROW_PITCH + 0.5f + rowOff) * rowPx)
         }
 
         fun drag(pts: List<Pair<Float, Float>>) {
@@ -140,6 +144,67 @@ class KeyboardViewTest {
         rig.drag(listOf(digitAt(0))); rig.drag(listOf(digitAt(9)))
         rig.view.shift = KeyboardView.Shift.ONCE; rig.drag(listOf(digitAt(4)))
         assertEquals(listOf("1", "0", "5"), rig.texts)
+    }
+
+    private fun spaceAt(rig: Rig, xUnits: Float): Pair<Float, Float> {
+        val pad = 3 * rig.view.resources.displayMetrics.density; val padTop = 4 * rig.view.resources.displayMetrics.density
+        val unit = (rig.view.width - 2 * pad) / KedmaneeLayout.width; val rowPx = unit * 1.25f * 1.15f
+        return (pad + xUnits * unit) to (padTop + 4.5f * rowPx)       // bottom (5th) row
+    }
+
+    @Test fun swipingAlongTheSpaceBarSwitchesLanguageInsteadOfTyping() {
+        val rig = Rig(KeyboardView.Layer.THAI, 1.15f)
+        rig.drag(listOf(spaceAt(rig, 4f), spaceAt(rig, 5f), spaceAt(rig, 7f), spaceAt(rig, 8.5f)))
+        assertEquals(KeyboardView.Layer.EN, rig.view.layer); assertTrue(rig.texts.isEmpty()); assertTrue(rig.swipe == null)
+        rig.drag(listOf(spaceAt(rig, 8f), spaceAt(rig, 6f), spaceAt(rig, 4f), spaceAt(rig, 3f)))   // either direction
+        assertEquals(KeyboardView.Layer.THAI, rig.view.layer)
+    }
+
+    @Test fun tappingTheSpaceBarStillTypesASpace() {
+        val rig = Rig(KeyboardView.Layer.EN, 1.15f)
+        rig.drag(listOf(spaceAt(rig, 5f), spaceAt(rig, 5.3f)))
+        assertEquals(listOf(" "), rig.texts); assertEquals(KeyboardView.Layer.EN, rig.view.layer)
+    }
+
+    @Test fun languageSwitchWorksFromTheSymbolsLayerToo() {
+        val rig = Rig(KeyboardView.Layer.SYMBOLS, 1.15f)
+        rig.drag(listOf(spaceAt(rig, 4f), spaceAt(rig, 6f), spaceAt(rig, 8f)))
+        assertEquals(KeyboardView.Layer.SYMBOLS, rig.view.layer)
+        rig.view.showLetters()
+        assertEquals(KeyboardView.Layer.EN, rig.view.layer)     // Thai was the language, so the swipe made it English
+    }
+
+    @Test fun handednessShiftsKeysAndStillDecodes() {
+        val en = decoder(QwertyLayout, "dict_en.tsv"); val th = decoder(KedmaneeLayout, "dict_th.tsv")
+        for (hand in listOf(KeyboardView.Hand.LEFT, KeyboardView.Hand.RIGHT, KeyboardView.Hand.CENTER)) {
+            val e = Rig(KeyboardView.Layer.EN, 1.15f, hand); e.swipeWord(QwertyLayout, "keyboard")
+            assertEquals("en $hand", ideal(en, QwertyLayout, "keyboard").first(), en.decode(e.swipe!!.points, 5).candidates.first().word)
+            val t = Rig(KeyboardView.Layer.THAI, 1.15f, hand); t.swipeWord(KedmaneeLayout, "ขอบคุณ")
+            assertEquals("th $hand", ideal(th, KedmaneeLayout, "ขอบคุณ").first(), th.decode(t.swipe!!.points, 5).candidates.first().word)
+        }
+    }
+
+    @Test fun outermostBottomKeysSitWhereHandednessPutsThem() {
+        // Bottom row's outermost keys are ?123 (left) and enter (right); their centres must be reachable a quarter key in from the edge.
+        for ((hand, edgeUnits) in listOf(KeyboardView.Hand.LEFT to 0.25f, KeyboardView.Hand.RIGHT to 13.25f)) {
+            val rig = Rig(KeyboardView.Layer.EN, 1.15f, hand)
+            val pad = 3 * rig.view.resources.displayMetrics.density; val padTop = 4 * rig.view.resources.displayMetrics.density
+            val unit = (rig.view.width - 2 * pad) / KedmaneeLayout.width; val rowPx = unit * 1.25f * 1.15f
+            val inside = if (hand == KeyboardView.Hand.LEFT) edgeUnits + 0.5f else edgeUnits - 0.5f   // middle of the outermost key
+            rig.drag(listOf((pad + inside * unit) to (padTop + 4.5f * rowPx)))
+            if (hand == KeyboardView.Hand.LEFT) assertEquals(KeyboardView.Layer.SYMBOLS, rig.view.layer)   // ?123 is the leftmost bottom key
+            else { assertEquals(KeyboardView.Layer.EN, rig.view.layer); assertTrue(rig.texts.isEmpty()) }   // outermost right key = enter: no text
+        }
+    }
+
+    @Test fun bottomRowHasSymbolsCommaSpacePeriodEnter() {
+        val rig = Rig(KeyboardView.Layer.THAI, 1.15f)
+        rig.drag(listOf(spaceAt(rig, 2.25f)))          // comma: 1.75..2.75
+        rig.drag(listOf(spaceAt(rig, 10.25f)))         // period: 9.75..10.75
+        rig.drag(listOf(spaceAt(rig, 5f)))             // space
+        assertEquals(listOf(",", ".", " "), rig.texts)
+        rig.drag(listOf(spaceAt(rig, 1.25f)))          // ?123: 0.75..1.75
+        assertEquals(KeyboardView.Layer.SYMBOLS, rig.view.layer)
     }
 
     @Test fun shiftedSwipeIsReported() {
