@@ -42,7 +42,7 @@ class KeyboardView(context: Context) : View(context) {
         const val BLOCK_LEFT = 0.75f
     }   // key widths, left/right-handed gap to the screen edge
 
-    enum class Layer { THAI, EN, SYMBOLS }
+    enum class Layer { THAI, EN, SYMBOLS, NUMPAD }
     enum class Shift { OFF, ONCE, LOCK }
     /** CENTER = key block centred; LEFT/RIGHT = block pushed to that edge, leaving a quarter key of margin. */
     enum class Hand { CENTER, LEFT, RIGHT }
@@ -64,7 +64,7 @@ class KeyboardView(context: Context) : View(context) {
     var layer = Layer.THAI
         set(v) {
             if (field == v) return
-            if (v != Layer.SYMBOLS) lastLetterLayer = v
+            if (v == Layer.THAI || v == Layer.EN) lastLetterLayer = v
             field = v; buildButtons(); cancelAll(); requestLayout(); invalidate()
         }
     private var lastLetterLayer = Layer.THAI
@@ -76,7 +76,7 @@ class KeyboardView(context: Context) : View(context) {
     /** Total horizontal shift between decoder key units and view units (centring of English + handedness shift). */
     private var frameOffset = 0f
     private val rowOffset get() = if (layer == Layer.EN) 1 else 0
-    private val swipeLayout: SwipeLayout? get() = when (layer) { Layer.THAI -> KedmaneeLayout; Layer.EN -> QwertyLayout; Layer.SYMBOLS -> null }
+    private val swipeLayout: SwipeLayout? get() = when (layer) { Layer.THAI -> KedmaneeLayout; Layer.EN -> QwertyLayout; else -> null }
     var shift = Shift.OFF; set(v) { field = v; invalidate() }
 
     private val dp = resources.displayMetrics.density
@@ -115,7 +115,7 @@ class KeyboardView(context: Context) : View(context) {
     init { buildButtons() }
 
     // ---- layout --------------------------------------------------------------------------------------
-    private val currentLanguage get() = if (layer == Layer.SYMBOLS) lastLetterLayer else layer
+    private val currentLanguage get() = if (layer == Layer.THAI || layer == Layer.EN) layer else lastLetterLayer
 
     private fun buildButtons() {
         val list = ArrayList<Btn>()
@@ -138,6 +138,15 @@ class KeyboardView(context: Context) : View(context) {
                 list.add(Btn(Kind.SHIFT, "⇧", null, BLOCK_LEFT, o + z.x - 0.5f - gap, 3))
                 list.add(Btn(Kind.BACKSPACE, "⌫", null, o + m.x + 0.5f + gap, layoutWidth - BLOCK_LEFT, 3))
             }
+            Layer.NUMPAD -> {
+                // digits only, 4 columns x 4 rows, block 12 wide; no bottom row. Rows are stretched in layoutRects to keep the keyboard height.
+                val g = QwertyLayout.pitch - 1f
+                val w = (layoutWidth - 2 * BLOCK_LEFT - 3 * g) / 4f
+                fun nk(kind: Kind, label: String, col: Int, row: Int) = list.add(Btn(kind, label, null, BLOCK_LEFT + col * (w + g), BLOCK_LEFT + col * (w + g) + w, row))
+                listOf("123", "456", "789").forEachIndexed { r, str -> str.forEachIndexed { c, ch -> nk(Kind.CHAR, ch.toString(), c, r) } }
+                nk(Kind.BACKSPACE, "\u232b", 3, 0); nk(Kind.ENTER, "\u23ce", 3, 1); nk(Kind.CHAR, ".", 3, 2)
+                nk(Kind.CHAR, "0", 1, 3); nk(Kind.CHAR, ",", 3, 3)
+            }
             Layer.SYMBOLS -> {
                 val rows = listOf("1234567890", "๑๒๓๔๕๖๗๘๙๐", "@#฿%&*-+()", "!?,.:;\"'")
                 rows.forEachIndexed { r, str ->
@@ -147,21 +156,23 @@ class KeyboardView(context: Context) : View(context) {
                 list.add(Btn(Kind.BACKSPACE, "⌫", null, 11.75f, 12.75f, 3))
             }
         }
-        // Bottom row = the full block width: ?123, comma, space, period (all 1 unit except space) and enter (2 units).
-        // Identical in every layer, so switching language never moves the bottom row.
-        val enP = QwertyLayout.pitch
-        val x0 = BLOCK_LEFT
-        val total = layoutWidth - 2 * BLOCK_LEFT
-        // Same horizontal gap as between English letter keys (pitch - 1), in every layer; the row keeps its total width.
-        val g = enP - 1f
-        val spaceW = total - 5f - 4 * g
-        fun bb(kind: Kind, label: String, from: Float, to: Float) = list.add(Btn(kind, label, null, x0 + from, x0 + to, bottom))
-        val afterSpace = 2f + 2 * g + spaceW
-        bb(Kind.LAYER, if (layer == Layer.SYMBOLS) (if (lastLetterLayer == Layer.EN) "abc" else "ก") else "?123", 0f, 1f)
-        bb(Kind.CHAR, ",", 1f + g, 2f + g)
-        bb(Kind.SPACE, "", 2f + 2 * g, afterSpace)
-        bb(Kind.CHAR, ".", afterSpace + g, afterSpace + g + 1f)
-        bb(Kind.ENTER, "⏎", afterSpace + 2 * g + 1f, total)
+        if (layer != Layer.NUMPAD) {
+            // Bottom row = the full block width: ?123, comma, space, period (all 1 unit except space) and enter (2 units).
+            // Identical in every layer, so switching language never moves the bottom row.
+            val enP = QwertyLayout.pitch
+            val x0 = BLOCK_LEFT
+            val total = layoutWidth - 2 * BLOCK_LEFT
+            // Same horizontal gap as between English letter keys (pitch - 1), in every layer; the row keeps its total width.
+            val g = enP - 1f
+            val spaceW = total - 5f - 4 * g
+            fun bb(kind: Kind, label: String, from: Float, to: Float) = list.add(Btn(kind, label, null, x0 + from, x0 + to, bottom))
+            val afterSpace = 2f + 2 * g + spaceW
+            bb(Kind.LAYER, if (layer == Layer.SYMBOLS || layer == Layer.NUMPAD) (if (lastLetterLayer == Layer.EN) "abc" else "ก") else "?123", 0f, 1f)
+            bb(Kind.CHAR, ",", 1f + g, 2f + g)
+            bb(Kind.SPACE, "", 2f + 2 * g, afterSpace)
+            bb(Kind.CHAR, ".", afterSpace + g, afterSpace + g + 1f)
+            bb(Kind.ENTER, "⏎", afterSpace + 2 * g + 1f, total)
+        }
         // Handedness: slide the whole key block so it sits a quarter key (EDGE_MARGIN) from the chosen screen edge.
         val left = list.minOf { it.x0 }; val right = list.maxOf { it.x1 }
         val dx = when (hand) {
@@ -177,7 +188,7 @@ class KeyboardView(context: Context) : View(context) {
     /** Swiping across the space bar switches Thai <-> English (also while the symbols layer is showing). */
     fun toggleLanguage() {
         val other = if (currentLanguage == Layer.EN) Layer.THAI else Layer.EN
-        if (layer == Layer.SYMBOLS) { lastLetterLayer = other; buildButtons(); invalidate() } else layer = other
+        if (layer == Layer.SYMBOLS || layer == Layer.NUMPAD) { lastLetterLayer = other; buildButtons(); invalidate() } else layer = other
     }
 
     /** Back from the symbols layer (or any layer) to the current language's letters. */
@@ -186,7 +197,7 @@ class KeyboardView(context: Context) : View(context) {
     private fun layoutRects() {
         if (width == 0) return
         unit = (width - 2 * padX) / layoutWidth
-        rowPx = unit * SwipeLayout.ROW_PITCH * heightScale
+        rowPx = unit * SwipeLayout.ROW_PITCH * heightScale * (if (layer == Layer.NUMPAD) rowCount / 4f else 1f)
         // A row cell is ROW_PITCH tall but the key only KEY_HEIGHT of it, centred: the remainder is the gap between rows.
         val keyH = rowPx * SwipeLayout.KEY_HEIGHT / SwipeLayout.ROW_PITCH
         val inset = (rowPx - keyH) / 2
@@ -326,7 +337,7 @@ class KeyboardView(context: Context) : View(context) {
             Kind.CHAR -> listener?.onText(b.label)
             Kind.SPACE -> listener?.onSpace()
             Kind.ENTER -> listener?.onEnter()
-            Kind.LAYER -> layer = if (layer == Layer.SYMBOLS) lastLetterLayer else Layer.SYMBOLS
+            Kind.LAYER -> layer = if (layer == Layer.SYMBOLS || layer == Layer.NUMPAD) lastLetterLayer else Layer.SYMBOLS
             Kind.SHIFT -> {
                 val now = SystemClock.uptimeMillis()
                 shift = when {

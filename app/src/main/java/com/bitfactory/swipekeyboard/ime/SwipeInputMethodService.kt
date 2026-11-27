@@ -111,8 +111,8 @@ class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {
         keyboard?.apply {
             swipeEnabled = !password
             shift = KeyboardView.Shift.OFF
-            if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) layer = KeyboardView.Layer.SYMBOLS
-            else if (layer == KeyboardView.Layer.SYMBOLS) showLetters()
+            if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) layer = KeyboardView.Layer.NUMPAD
+            else if (layer == KeyboardView.Layer.SYMBOLS || layer == KeyboardView.Layer.NUMPAD) showLetters()
             enterLabel = when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_GO -> "ไป"; EditorInfo.IME_ACTION_SEARCH -> "ค้นหา"; EditorInfo.IME_ACTION_SEND -> "ส่ง"
                 EditorInfo.IME_ACTION_NEXT -> "ถัดไป"; EditorInfo.IME_ACTION_DONE -> "เสร็จ"; else -> "⏎"

@@ -210,6 +210,17 @@ class KeyboardViewTest {
         assertEquals(KeyboardView.Layer.SYMBOLS, rig.view.layer)
     }
 
+    @Test fun numpadHasFourRowsNoBottomRow() {
+        val rig = Rig(KeyboardView.Layer.NUMPAD, 1.15f)
+        val d = rig.view.resources.displayMetrics.density
+        val unit = (rig.view.width - 6 * d) / KedmaneeLayout.width; val rowPx = unit * SwipeLayout.ROW_PITCH * 1.15f * 5 / 4
+        fun tap(xUnits: Float, row: Int) = rig.drag(listOf((3 * d + xUnits * unit) to (4 * d + (row + 0.5f) * rowPx)))
+        // columns: 0.75..3.6, 3.8..6.65, 6.85..9.7, 9.9..12.75
+        tap(2.2f, 0); tap(5.2f, 2); tap(8.3f, 1); tap(5.2f, 3); tap(11.3f, 2); tap(11.3f, 3); tap(2.2f, 3)
+        assertEquals(listOf("1", "8", "6", "0", ".", ",", "0"), rig.texts)   // the empty col 0 of the last row falls to the nearest key (0)
+        assertEquals(KeyboardView.Layer.NUMPAD, rig.view.layer)
+    }
+
     /** (left, right, row) in px of every drawn key, read from the view's private button list. */
     private fun rects(view: KeyboardView): List<Triple<Float, Float, Int>> {
         val list = KeyboardView::class.java.getDeclaredField("buttons").also { it.isAccessible = true }.get(view) as List<*>
