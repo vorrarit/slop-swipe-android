@@ -30,8 +30,6 @@ class SettingsActivity : Activity() {
     private lateinit var dict: UserDictionary
     private lateinit var root: LinearLayout
     private lateinit var setupStatus: TextView
-    private lateinit var wordList: LinearLayout
-    private lateinit var wordCount: TextView
     private lateinit var addResult: TextView
     private val dp by lazy { resources.displayMetrics.density }
 
@@ -70,50 +68,68 @@ class SettingsActivity : Activity() {
     }
 
     // ---- 2. user dictionary -------------------------------------------------------------------------------
+    private var addLanguage = UserDictionary.Language.THAI
+    private lateinit var wordLists: Map<UserDictionary.Language, Pair<TextView, LinearLayout>>
+
     private fun buildDictionary() {
         header("2. คำศัพท์ของฉัน")
-        root.addView(text("เพิ่มคำไทยหรืออังกฤษที่ต้องการให้ swipe เจอง่ายขึ้น บรรทัดละคำ จะใส่น้ำหนัก (boost) ต่อท้ายก็ได้ เช่น \"สวัสดี 6\" " +
-            "ไม่ใส่จะใช้ค่าเริ่มต้นด้านล่าง คำใหม่ที่ไม่มีในดิกชันนารีจะถูกเพิ่มให้ด้วย", 13f))
+        root.addView(text("แยกตามภาษา: คำไทยใช้ตอน swipe บนแป้นไทย คำอังกฤษใช้บนแป้นอังกฤษ เลือกภาษา แล้วเพิ่มคำบรรทัดละคำ " +
+            "จะใส่น้ำหนัก (boost) ต่อท้ายก็ได้ เช่น \"สวัสดี 6\" ไม่ใส่จะใช้ค่าเริ่มต้นด้านล่าง", 13f))
+        root.addView(RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            val th = RadioButton(context).apply { text = "ไทย"; id = View.generateViewId() }
+            val en = RadioButton(context).apply { text = "English"; id = View.generateViewId() }
+            addView(th); addView(en)
+            check(th.id)
+            setOnCheckedChangeListener { _, id -> addLanguage = if (id == en.id) UserDictionary.Language.ENGLISH else UserDictionary.Language.THAI }
+        })
         val input = EditText(this).apply {
-            hint = "บิทแฟคตอรี่\nสวัสดี 6\nbitfactory"; minLines = 3; gravity = Gravity.TOP
+            hint = "บิทแฟคตอรี่\nสวัสดี 6\n(English: bitfactory)"; minLines = 3; gravity = Gravity.TOP
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         root.addView(input)
         addResult = text("", 13f); root.addView(addResult)
-        row(
-            button("เพิ่มคำ") {
-                val r = dict.add(input.text.toString())
-                input.setText("")
-                addResult.text = buildString {
-                    append("เพิ่ม ${r.added} คำ, อัปเดต ${r.updated} คำ")
-                    if (r.rejected.isNotEmpty()) append("\nใช้ไม่ได้ ${r.rejected.size} คำ: " + r.rejected.joinToString("; ") { "${it.first} (${it.second})" })
-                }
-                refreshWords()
-            },
-            button("ล้างทั้งหมด") {
-                if (dict.entries().isEmpty()) return@button
-                AlertDialog.Builder(this).setMessage("ลบคำศัพท์ของฉันทั้งหมด ${dict.entries().size} คำ?")
-                    .setPositiveButton("ลบ") { _, _ -> dict.clear(); refreshWords() }.setNegativeButton("ยกเลิก", null).show()
-            },
-        )
-        wordCount = text("", 14f); root.addView(wordCount)
-        wordList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(wordList)
+        row(button("เพิ่มคำ") {
+            val r = dict.add(input.text.toString(), addLanguage)
+            input.setText("")
+            addResult.text = buildString {
+                append("เพิ่ม ${r.added} คำ, อัปเดต ${r.updated} คำ")
+                if (r.rejected.isNotEmpty()) append("\nใช้ไม่ได้ ${r.rejected.size} คำ: " + r.rejected.joinToString("; ") { "${it.first} (${it.second})" })
+            }
+            refreshWords()
+        })
+        wordLists = UserDictionary.Language.values().associateWith { lang ->
+            val count = text("", 14f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, px(16), 0, px(4)) }
+            root.addView(count)
+            row(button(if (lang == UserDictionary.Language.THAI) "ล้างคำไทย" else "ล้างคำอังกฤษ") {
+                val n = dict.entries(lang).size
+                if (n == 0) return@button
+                AlertDialog.Builder(this).setMessage("ลบคำ${if (lang == UserDictionary.Language.THAI) "ไทย" else "อังกฤษ"}ทั้งหมด $n คำ?")
+                    .setPositiveButton("ลบ") { _, _ -> dict.clear(lang); refreshWords() }.setNegativeButton("ยกเลิก", null).show()
+            })
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            root.addView(list)
+            count to list
+        }
     }
 
     private fun refreshWords() {
-        val list = dict.entries()
-        wordCount.text = "คำของฉัน: ${list.size} คำ" + if (list.isEmpty()) " (ยังไม่มี)" else ""
-        wordList.removeAllViews()
-        for (e in list) {
-            wordList.addView(LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(context).apply { text = e.word; textSize = 18f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(TextView(context).apply {
-                    text = if (e.boost == null) "boost: ค่าเริ่มต้น" else "boost: ${if (e.boost == Math.rint(e.boost)) e.boost.toLong() else e.boost}"; textSize = 12f; alpha = .7f
+        for ((lang, views) in wordLists) {
+            val (count, listView) = views
+            val list = dict.entries(lang)
+            val name = if (lang == UserDictionary.Language.THAI) "คำไทย" else "คำอังกฤษ"
+            count.text = "$name: ${list.size} คำ" + if (list.isEmpty()) " (ยังไม่มี)" else ""
+            listView.removeAllViews()
+            for (e in list) {
+                listView.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(TextView(context).apply { text = e.word; textSize = 18f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(TextView(context).apply {
+                        text = if (e.boost == null) "boost: ค่าเริ่มต้น" else "boost: ${if (e.boost == Math.rint(e.boost)) e.boost.toLong() else e.boost}"; textSize = 12f; alpha = .7f
+                    })
+                    addView(Button(context).apply { text = "ลบ"; setOnClickListener { dict.remove(e.word); refreshWords() } })
                 })
-                addView(Button(context).apply { text = "ลบ"; setOnClickListener { dict.remove(e.word); refreshWords() } })
-            })
+            }
         }
     }
 
