@@ -13,7 +13,11 @@ import android.widget.TextView
 /** Strip above the keys: top-5 words for the last swipe (first = already committed), or a status message. */
 class CandidateBar(context: Context) : LinearLayout(context) {
     var onPick: ((Int) -> Unit)? = null
+    var onAddTyped: (() -> Unit)? = null
     var debug = false
+
+    /** The first cell holds a hand-typed word: a long press adds it to the user dictionary. */
+    private var addable = false
 
     private val dp = resources.displayMetrics.density
     private var palette = Palette.of(context)
@@ -23,6 +27,7 @@ class CandidateBar(context: Context) : LinearLayout(context) {
             setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
             layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
             setOnClickListener { if (text.isNotEmpty() && tag == true) onPick?.invoke(i) }
+            setOnLongClickListener { if (i == 0 && addable) { onAddTyped?.invoke(); true } else false }
         }
     }
 
@@ -41,10 +46,23 @@ class CandidateBar(context: Context) : LinearLayout(context) {
         super.onMeasure(w, MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY))
     }
 
-    fun clear() { cells.forEach { it.text = ""; it.tag = false } }
+    fun clear() { addable = false; cells.forEach { it.text = ""; it.tag = false } }
+
+    /** Hand-typed word [word] (underlined in the editor) with a hint about long-pressing it. */
+    fun showTyped(word: String) {
+        clear(); addable = true
+        cells.forEach { it.visibility = View.VISIBLE; it.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f); it.textSize = 18f }
+        cells[0].apply { text = word; tag = false; setTypeface(null, Typeface.BOLD); setTextColor(palette.accent) }
+        cells[1].apply {
+            text = "กดค้างที่คำเพื่อเพิ่มใน “คำศัพท์ของฉัน”"; textSize = 12f; setTextColor(palette.hint)
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 4f)
+        }
+        cells.drop(2).forEach { it.visibility = View.GONE }
+    }
 
     fun showMessage(msg: String) {
         clear()
+        cells[0].setTypeface(null, Typeface.NORMAL)
         cells[0].apply { text = msg; textSize = 14f; setTextColor(palette.hint); layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 5f) }
         cells.drop(1).forEach { it.visibility = View.GONE }
     }

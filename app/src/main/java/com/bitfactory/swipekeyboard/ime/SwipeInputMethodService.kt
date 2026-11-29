@@ -83,7 +83,7 @@ class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreateInputView(): View {
         val kb = KeyboardView(this).also { it.listener = this }
-        val cb = CandidateBar(this).also { it.onPick = ::onCandidatePicked }
+        val cb = CandidateBar(this).also { it.onPick = ::onCandidatePicked; it.onAddTyped = ::addTypedWord }
         keyboard = kb; bar = cb
         applyPrefs()
         return LinearLayout(this).apply {
@@ -132,17 +132,41 @@ class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {
     /** If the app (or the user moving the cursor) ended our composing region, forget it so Backspace behaves normally. */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candStart: Int, candEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candStart, candEnd)
-        if (text.active && candStart == -1 && SystemClock.uptimeMillis() - text.lastEditAt > 300) { text.forget(); bar?.clear() }
+        if (!text.active) return
+        if (candStart == -1 && SystemClock.uptimeMillis() - text.lastEditAt > 300) { text.forget(); bar?.clear(); return }
+        // The cursor left the underlined word (user tapped elsewhere): accept the word as plain text and drop our composing state.
+        // Otherwise the next letter would replace the composing region at its old position and land at the end of the sentence.
+        // Our own edits always leave the cursor inside the region, so they never trigger this.
+        if (candStart != -1 && (newSelStart < minOf(candStart, candEnd) || newSelEnd > maxOf(candStart, candEnd) || newSelStart != newSelEnd)) {
+            text.forget(); currentInputConnection?.finishComposingText(); bar?.clear()
+        }
     }
 
     override fun onDestroy() { worker.shutdown(); super.onDestroy() }
 
     // ---- KeyboardView.Listener ---------------------------------------------------------------------------
-    override fun onText(text: String) { bar?.clear(); this.text.commit(text) }
+    override fun onText(text: String) {
+        if (text.length == 1 && isWordChar(text[0])) { this.text.typeLetter(text); bar?.showTyped(this.text.word!!.text) }
+        else { bar?.clear(); this.text.commit(text) }
+    }
 
-    override fun onSpace() { bar?.clear(); text.space() }
+    private fun isWordChar(c: Char) = Character.isLetter(c) || (c in '\u0E01'..'\u0E4E' && c != '\u0E3F')
+
+    /** Long press on the underlined hand-typed word: add it to "คำศัพท์ของฉัน" and drop the underline. */
+    private fun addTypedWord() {
+        val w = text.word?.takeIf { it.typed } ?: return
+        val report = try { userDict.add(w.text) } catch (t: Throwable) { CrashReporter.nonFatal(t, "addTypedWord"); null }
+        if (report == null) { bar?.showMessage("เพิ่มคำไม่สำเร็จ"); return }
+        if (report.rejected.isNotEmpty()) { bar?.showMessage("เพิ่มไม่ได้: ${report.rejected[0].second}"); return }   // underline stays
+        text.keepTyped()
+        bar?.showMessage("เพิ่ม “${w.text}” ใน คำศัพท์ของฉัน แล้ว")
+        worker.execute { for (e in listOf(thai, english)) try { if (e.state == DictState.READY) refreshUserWords(e) } catch (t: Throwable) { CrashReporter.nonFatal(t, "refreshUserWords") } }
+    }
+
+    override fun onSpace() { text.space(); if (text.word?.typed == true) bar?.showTyped(text.word!!.text) else bar?.clear() }
 
     override fun onBackspace() {
+        if (text.word?.typed == true && !text.word!!.closed && text.word!!.text.length > 1) { text.backspace(); bar?.showTyped(text.word!!.text); return }
         bar?.clear()
         if (text.backspace()) return          // removed the whole underlined word
         val ic = currentInputConnection ?: return

@@ -9,7 +9,8 @@ import android.view.inputmethod.InputConnection
  * A pending suffix (the auto-space) is only committed when the word is accepted, so Backspace never leaves a stray space.
  */
 class ComposingText(private val connection: () -> InputConnection?) {
-    class Word(val text: String, val alternatives: List<String>, val suffix: String)
+    /** [typed] = built from letter taps (not a swipe); [closed] = space already pressed (the space is the pending [suffix]). */
+    class Word(val text: String, val alternatives: List<String>, val suffix: String, val typed: Boolean = false, val closed: Boolean = false)
 
     var word: Word? = null; private set
     val active get() = word != null
@@ -30,6 +31,24 @@ class ComposingText(private val connection: () -> InputConnection?) {
         touch()
     }
 
+    /** A tapped letter: extends the underlined hand-typed word, or starts a new one (the previous word is accepted). */
+    fun typeLetter(ch: String) {
+        val w = word
+        if (w != null && w.typed && !w.closed) {
+            val t = w.text + ch
+            connection()?.setComposingText(t, 1)
+            word = Word(t, listOf(t), "", typed = true)
+        } else {
+            finish(true)
+            connection()?.setComposingText(ch, 1)
+            word = Word(ch, listOf(ch), "", typed = true)
+        }
+        touch()
+    }
+
+    /** Hand-typed word, after its space: underline stays (the space is held back like a swipe's). Leaves the word as normal text. */
+    fun keepTyped() { finish(true) }
+
     fun commit(text: String) {
         finish(true)
         connection()?.commitText(text, 1); touch()
@@ -38,13 +57,19 @@ class ComposingText(private val connection: () -> InputConnection?) {
     /** The pending suffix, if it is a space, counts as this space press (no double space). */
     fun space() {
         val w = word
-        if (w != null && w.suffix == " ") { finish(true); return }
+        if (w != null && w.typed && !w.closed) { word = Word(w.text, w.alternatives, " ", typed = true, closed = true); touch(); return }
+        if (w != null && w.suffix == " " && !w.typed) { finish(true); return }
         commit(" ")
     }
 
     /** True if an underlined word was removed (consumes the key press). */
     fun backspace(): Boolean {
-        if (word == null) return false
+        val w = word ?: return false
+        if (w.typed && !w.closed && w.text.length > 1) {   // still typing: delete one letter, keep it underlined
+            val t = w.text.dropLast(1)
+            connection()?.setComposingText(t, 1)
+            word = Word(t, listOf(t), "", typed = true); touch(); return true
+        }
         word = null
         connection()?.apply { beginBatchEdit(); setComposingText("", 1); finishComposingText(); endBatchEdit() }
         touch()

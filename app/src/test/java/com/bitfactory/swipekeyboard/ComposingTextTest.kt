@@ -84,4 +84,25 @@ class ComposingTextTest {
         ct.forget()
         assertFalse(ct.backspace()); assertEquals("hello", text)
     }
+
+    @Test fun typedWordIsUnderlinedAndStaysAfterSpace() {
+        ct.typeLetter("h"); ct.typeLetter("i")
+        assertEquals("hi", text); assertEquals("hi", underlined())
+        ct.backspace(); assertEquals("h", underlined())               // still typing: one letter at a time
+        ct.typeLetter("i"); ct.space()
+        assertEquals("hi", text); assertEquals("hi", underlined())     // space held back, underline kept
+        ct.typeLetter("x")                                             // next word accepts the previous one with its space
+        assertEquals("hi x", text); assertEquals("x", underlined())
+    }
+
+    @Test fun backspaceAfterSpaceRemovesWholeTypedWord() {
+        ct.typeLetter("a"); ct.typeLetter("b"); ct.space()
+        assertTrue(ct.backspace()); assertEquals("", text)
+    }
+
+    @Test fun keepTypedDropsUnderlineAndCommitsSpace() {
+        ct.typeLetter("a"); ct.typeLetter("b"); ct.space()
+        ct.keepTyped()
+        assertEquals("ab ", text); assertEquals(null, underlined()); assertFalse(ct.active)
+    }
 }
