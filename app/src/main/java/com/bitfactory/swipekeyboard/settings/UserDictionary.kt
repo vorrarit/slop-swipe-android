@@ -66,6 +66,9 @@ class UserDictionary(context: Context) {
         return AddReport(added, updated, rejected)
     }
 
+    /** Whole dictionary in the file format (`word` or `word<TAB>boost` per line): what export writes and import reads. */
+    fun exportText(): String = entries().joinToString("") { if (it.boost == null) "${it.word}\n" else "${it.word}\t${fmt(it.boost)}\n" }
+
     @Synchronized fun remove(word: String) = save(entries().filter { it.word != word })
     @Synchronized fun clear() { file.delete() }
     @Synchronized fun clear(language: Language) = save(entries().filter { it.language != language })

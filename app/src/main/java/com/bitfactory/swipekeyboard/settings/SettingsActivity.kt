@@ -68,6 +68,8 @@ class SettingsActivity : Activity() {
     }
 
     // ---- 2. user dictionary -------------------------------------------------------------------------------
+    private val REQ_EXPORT = 7101
+    private val REQ_IMPORT = 7102
     private var addLanguage = UserDictionary.Language.THAI
     private lateinit var wordLists: Map<UserDictionary.Language, Pair<TextView, LinearLayout>>
 
@@ -98,6 +100,20 @@ class SettingsActivity : Activity() {
             }
             refreshWords()
         })
+        root.addView(text("สำรอง/ย้ายคำศัพท์ด้วยไฟล์ข้อความ เลือก Google Drive (หรือที่เก็บอื่น) จากหน้าต่างเลือกไฟล์ของระบบ " +
+            "ต้องติดตั้งแอป Drive และล็อกอินไว้ ไม่ต้องตั้งค่าอะไรเพิ่ม นำเข้าจะรวมกับคำที่มีอยู่ (คำซ้ำจะอัปเดต boost)", 13f))
+        row(
+            button("ส่งออกไป Drive") {
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TITLE, "swipe-keyboard-my-words.txt")
+                try { startActivityForResult(i, REQ_EXPORT) } catch (t: Throwable) { addResult.text = "เปิดหน้าต่างเลือกไฟล์ไม่ได้" }
+            },
+            button("นำเข้าจาก Drive") {
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/*", "application/octet-stream"))
+                try { startActivityForResult(i, REQ_IMPORT) } catch (t: Throwable) { addResult.text = "เปิดหน้าต่างเลือกไฟล์ไม่ได้" }
+            },
+        )
         wordLists = UserDictionary.Language.values().associateWith { lang ->
             val count = text("", 14f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, px(16), 0, px(4)) }
             root.addView(count)
@@ -110,6 +126,34 @@ class SettingsActivity : Activity() {
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             root.addView(list)
             count to list
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        try {
+            when (requestCode) {
+                REQ_EXPORT -> {
+                    val text = dict.exportText()
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    addResult.text = "ส่งออก ${dict.entries().size} คำแล้ว"
+                }
+                REQ_IMPORT -> {
+                    val text = contentResolver.openInputStream(uri)!!.use { String(it.readBytes(), Charsets.UTF_8) }
+                    val r = dict.add(text.removePrefix("\uFEFF"))
+                    addResult.text = buildString {
+                        append("นำเข้า: เพิ่ม ${r.added} คำ, อัปเดต ${r.updated} คำ")
+                        if (r.rejected.isNotEmpty()) append("\nใช้ไม่ได้ ${r.rejected.size} คำ: " + r.rejected.take(10).joinToString("; ") { "${it.first} (${it.second})" } + if (r.rejected.size > 10) " …" else "")
+                    }
+                    refreshWords()
+                }
+            }
+        } catch (t: Throwable) {
+            CrashReporter.nonFatal(t, "dictionary-import-export")
+            addResult.text = "ทำรายการไม่สำเร็จ: ${t.message ?: t.javaClass.simpleName}"
         }
     }
 

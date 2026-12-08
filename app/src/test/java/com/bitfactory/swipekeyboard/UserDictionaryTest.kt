@@ -31,4 +31,13 @@ class UserDictionaryTest {
         d.clear(Language.ENGLISH)
         assertEquals(listOf("สวัสดี"), d.entries().map { it.word })
     }
+
+    @Test fun exportThenImportRoundTrips() {
+        d.add("สวัสดี 6\nbitfactory\niPhone 2.5")
+        val text = d.exportText()
+        d.clear()
+        val r = d.add(text)
+        assertEquals(3, r.added)
+        assertEquals(listOf("สวัสดี" to 6.0, "bitfactory" to null, "iPhone" to 2.5), d.entries().map { it.word to it.boost })
+    }
 }
