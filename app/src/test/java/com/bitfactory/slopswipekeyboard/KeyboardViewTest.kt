@@ -1,16 +1,16 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
-import com.bitfactory.swipekeyboard.decoder.DecoderConfig
-import com.bitfactory.swipekeyboard.decoder.Dictionary
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.SwipeDecoder
-import com.bitfactory.swipekeyboard.decoder.SwipeLayout
-import com.bitfactory.swipekeyboard.ime.KeyboardView
+import com.bitfactory.slopswipekeyboard.decoder.DecoderConfig
+import com.bitfactory.slopswipekeyboard.decoder.Dictionary
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.SwipeDecoder
+import com.bitfactory.slopswipekeyboard.decoder.SwipeLayout
+import com.bitfactory.slopswipekeyboard.ime.KeyboardView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -216,9 +216,23 @@ class KeyboardViewTest {
         val unit = (rig.view.width - 6 * d) / KedmaneeLayout.width; val rowPx = unit * SwipeLayout.ROW_PITCH * 1.15f * 5 / 4
         fun tap(xUnits: Float, row: Int) = rig.drag(listOf((3 * d + xUnits * unit) to (4 * d + (row + 0.5f) * rowPx)))
         // columns: 0.75..3.6, 3.8..6.65, 6.85..9.7, 9.9..12.75
-        tap(2.2f, 0); tap(5.2f, 2); tap(8.3f, 1); tap(5.2f, 3); tap(11.3f, 2); tap(11.3f, 3); tap(2.2f, 3)
-        assertEquals(listOf("1", "8", "6", "0", ".", ",", "0"), rig.texts)   // the empty col 0 of the last row falls to the nearest key (0)
+        tap(2.2f, 0); tap(5.2f, 2); tap(8.3f, 1); tap(5.2f, 3); tap(11.3f, 2); tap(11.3f, 3)
+        assertEquals(listOf("1", "8", "6", "0", ".", ","), rig.texts)
+        tap(2.2f, 3)   // empty col 0 of the last row is far from every key: types nothing
+        assertEquals(6, rig.texts.size)
         assertEquals(KeyboardView.Layer.NUMPAD, rig.view.layer)
+    }
+
+    @Test fun tappingEmptySpaceBesideAKeyTypesNothingButGapsAndEdgesStillHit() {
+        val rig = Rig(KeyboardView.Layer.EN, 1.15f)
+        val d = rig.view.resources.displayMetrics.density
+        val unit = (rig.view.width - 6 * d) / KedmaneeLayout.width; val rowPx = unit * SwipeLayout.ROW_PITCH * 1.15f
+        fun tap(xUnits: Float, row: Int) = rig.drag(listOf((3 * d + xUnits * unit) to (4 * d + (row + 0.5f) * rowPx)))
+        tap(0.5f, 0)                      // just left of the first digit key (block starts at 0.75): within reach
+        assertEquals(listOf("1"), rig.texts)
+        rig.texts.clear()
+        tap(0.0f, 0); tap(13.5f, 0)       // the far margin is more than 0.4 key from any key: nothing
+        assertTrue(rig.texts.isEmpty())
     }
 
     /** (left, right, row) in px of every drawn key, read from the view's private button list. */

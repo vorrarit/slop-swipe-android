@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
 import android.app.Application
 

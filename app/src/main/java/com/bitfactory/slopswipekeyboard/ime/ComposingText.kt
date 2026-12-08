@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.ime
+package com.bitfactory.slopswipekeyboard.ime
 
 import android.os.SystemClock
 import android.view.inputmethod.InputConnection

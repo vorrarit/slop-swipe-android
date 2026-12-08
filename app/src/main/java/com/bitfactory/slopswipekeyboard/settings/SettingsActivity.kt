@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.settings
+package com.bitfactory.slopswipekeyboard.settings
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -21,8 +21,8 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import com.bitfactory.swipekeyboard.CrashReporter
-import com.bitfactory.swipekeyboard.Prefs
+import com.bitfactory.slopswipekeyboard.CrashReporter
+import com.bitfactory.slopswipekeyboard.Prefs
 
 /** Settings, user dictionary and monitoring status. Built in code to keep the project free of UI libraries. */
 class SettingsActivity : Activity() {
@@ -36,7 +36,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this); dict = UserDictionary(this)
-        title = "Thai Swipe Keyboard"
+        title = "Slop Swipe Keyboard"
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(12), px(16), px(32)) }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         buildSetup(); buildDictionary(); buildOptions(); buildMonitoring()
@@ -61,7 +61,7 @@ class SettingsActivity : Activity() {
         val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().startsWith("$packageName/")
         setupStatus.text = when {
-            !enabled -> "สถานะ: ยังไม่ได้เปิดใช้งาน — กด \"เปิดใช้งานแป้นพิมพ์\" แล้วเปิดสวิตช์ Thai Swipe"
+            !enabled -> "สถานะ: ยังไม่ได้เปิดใช้งาน — กด \"เปิดใช้งานแป้นพิมพ์\" แล้วเปิดสวิตช์ Slop Swipe Keyboard"
             !current -> "สถานะ: เปิดใช้งานแล้ว แต่ยังไม่ได้เลือก — กด \"เลือกแป้นพิมพ์นี้\""
             else -> "สถานะ: กำลังใช้งาน ✓"
         }

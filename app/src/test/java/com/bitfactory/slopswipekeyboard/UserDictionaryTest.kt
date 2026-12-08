@@ -1,8 +1,8 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
 import androidx.test.core.app.ApplicationProvider
-import com.bitfactory.swipekeyboard.settings.UserDictionary
-import com.bitfactory.swipekeyboard.settings.UserDictionary.Language
+import com.bitfactory.slopswipekeyboard.settings.UserDictionary
+import com.bitfactory.slopswipekeyboard.settings.UserDictionary.Language
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

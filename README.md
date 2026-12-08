@@ -1,4 +1,4 @@
-# Thai Swipe Keyboard (Android test IME)
+# Slop Swipe Keyboard (Android test IME)
 
 Kotlin `InputMethodService`: Thai (Kedmanee) and English (QWERTY) layouts, swipe typing with the SHARK2 decoder ported from `../swipe_decoder`,
 a settings screen with a user dictionary, and Firebase Crashlytics for crash monitoring.
@@ -14,7 +14,7 @@ export JAVA_HOME=<path to a JDK 17>
 ./gradlew :app:installDebug           # or take app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On the phone: open **Thai Swipe Keyboard** -> "เปิดใช้งานแป้นพิมพ์" -> switch it on -> "เลือกแป้นพิมพ์นี้".
+On the phone: open **Slop Swipe Keyboard** -> "เปิดใช้งานแป้นพิมพ์" -> switch it on -> "เลือกแป้นพิมพ์นี้".
 Switch to other keyboards with the system's own keyboard switcher.
 
 ## Using it
@@ -28,7 +28,7 @@ Switch to other keyboards with the system's own keyboard switcher.
 
 ## Firebase Crashlytics
 
-1. Firebase console -> add an Android app with package name `com.bitfactory.swipekeyboard`.
+1. Firebase console -> add an Android app with package name `com.bitfactory.slopswipekeyboard`.
 2. Download `google-services.json` into `android/app/` (it is git-ignored) and rebuild.
    Without the file the app builds and works, Crashlytics is simply off (settings screen says so).
 3. Enable Crashlytics in the console. Check with settings -> "ส่ง non-fatal ทดสอบ" / "ทดสอบ crash"

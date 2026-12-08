@@ -1,10 +1,10 @@
-package com.bitfactory.swipekeyboard.settings
+package com.bitfactory.slopswipekeyboard.settings
 
 import android.content.Context
-import com.bitfactory.swipekeyboard.decoder.Dictionary
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.UserWord
+import com.bitfactory.slopswipekeyboard.decoder.Dictionary
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.UserWord
 import java.io.File
 
 /**

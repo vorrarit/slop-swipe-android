@@ -1,9 +1,9 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
 import android.view.inputmethod.BaseInputConnection
 import android.widget.EditText
 import androidx.test.core.app.ApplicationProvider
-import com.bitfactory.swipekeyboard.ime.ComposingText
+import com.bitfactory.slopswipekeyboard.ime.ComposingText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

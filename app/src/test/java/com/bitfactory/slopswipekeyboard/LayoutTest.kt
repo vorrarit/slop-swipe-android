@@ -1,8 +1,8 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.SwipeLayout
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.SwipeLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

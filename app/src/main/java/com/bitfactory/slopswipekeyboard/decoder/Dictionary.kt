@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.decoder
+package com.bitfactory.slopswipekeyboard.decoder
 
 import java.io.BufferedReader
 import java.io.InputStream

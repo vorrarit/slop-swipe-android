@@ -12,11 +12,11 @@ if (firebaseConfigured) {
 }
 
 android {
-    namespace = "com.bitfactory.swipekeyboard"
+    namespace = "com.bitfactory.slopswipekeyboard"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.bitfactory.swipekeyboard"
+        applicationId = "com.bitfactory.slopswipekeyboard"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

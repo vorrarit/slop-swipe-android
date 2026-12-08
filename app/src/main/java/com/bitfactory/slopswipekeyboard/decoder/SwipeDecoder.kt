@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.decoder
+package com.bitfactory.slopswipekeyboard.decoder
 
 import kotlin.math.exp
 import kotlin.math.ln

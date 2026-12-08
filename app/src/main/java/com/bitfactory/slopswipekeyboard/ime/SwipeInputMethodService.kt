@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.ime
+package com.bitfactory.slopswipekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
@@ -9,15 +9,15 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
-import com.bitfactory.swipekeyboard.CrashReporter
-import com.bitfactory.swipekeyboard.Prefs
-import com.bitfactory.swipekeyboard.decoder.Candidate
-import com.bitfactory.swipekeyboard.decoder.Dictionary
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.SwipeDecoder
-import com.bitfactory.swipekeyboard.decoder.SwipeLayout
-import com.bitfactory.swipekeyboard.settings.UserDictionary
+import com.bitfactory.slopswipekeyboard.CrashReporter
+import com.bitfactory.slopswipekeyboard.Prefs
+import com.bitfactory.slopswipekeyboard.decoder.Candidate
+import com.bitfactory.slopswipekeyboard.decoder.Dictionary
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.SwipeDecoder
+import com.bitfactory.slopswipekeyboard.decoder.SwipeLayout
+import com.bitfactory.slopswipekeyboard.settings.UserDictionary
 import java.util.concurrent.Executors
 
 class SwipeInputMethodService : InputMethodService(), KeyboardView.Listener {

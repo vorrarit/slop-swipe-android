@@ -1,12 +1,12 @@
-package com.bitfactory.swipekeyboard
+package com.bitfactory.slopswipekeyboard
 
-import com.bitfactory.swipekeyboard.decoder.DecoderConfig
-import com.bitfactory.swipekeyboard.decoder.Dictionary
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.SwipeDecoder
-import com.bitfactory.swipekeyboard.decoder.SwipeLayout
-import com.bitfactory.swipekeyboard.decoder.UserWord
+import com.bitfactory.slopswipekeyboard.decoder.DecoderConfig
+import com.bitfactory.slopswipekeyboard.decoder.Dictionary
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.SwipeDecoder
+import com.bitfactory.slopswipekeyboard.decoder.SwipeLayout
+import com.bitfactory.slopswipekeyboard.decoder.UserWord
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

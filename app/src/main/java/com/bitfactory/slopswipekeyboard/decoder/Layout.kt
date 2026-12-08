@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.decoder
+package com.bitfactory.slopswipekeyboard.decoder
 
 /**
  * Kedmanee layout as pure data, ported from swipe_decoder/layout.py (keep in sync).

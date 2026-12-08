@@ -1,4 +1,4 @@
-package com.bitfactory.swipekeyboard.ime
+package com.bitfactory.slopswipekeyboard.ime
 
 import android.content.Context
 import android.graphics.Canvas
@@ -12,9 +12,9 @@ import android.util.SparseArray
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import com.bitfactory.swipekeyboard.decoder.KedmaneeLayout
-import com.bitfactory.swipekeyboard.decoder.QwertyLayout
-import com.bitfactory.swipekeyboard.decoder.SwipeLayout
+import com.bitfactory.slopswipekeyboard.decoder.KedmaneeLayout
+import com.bitfactory.slopswipekeyboard.decoder.QwertyLayout
+import com.bitfactory.slopswipekeyboard.decoder.SwipeLayout
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -254,8 +254,11 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     // ---- touch -----------------------------------------------------------------------------------------
+    /** The nearest key of the touched row, but only if the touch is within 0.4 key of it; empty space does nothing. */
     private fun hit(x: Float, y: Float): Btn? {
         if (buttons.isEmpty()) return null
+        val reach = unit * 0.4f
+        if (y < padTop - reach || y > padTop + rowCount * rowPx + reach) return null
         val row = ((y - padTop) / rowPx).toInt().coerceIn(0, rowCount - 1)
         var best: Btn? = null; var bestD = Float.MAX_VALUE
         for (b in buttons) {
@@ -263,7 +266,7 @@ class KeyboardView(context: Context) : View(context) {
             val d = if (x < b.rect.left) b.rect.left - x else if (x > b.rect.right) x - b.rect.right else 0f
             if (d < bestD) { bestD = d; best = b }
         }
-        return best
+        return if (bestD <= reach) best else null
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
